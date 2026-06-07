@@ -230,6 +230,78 @@ app.get('/api/waitlist/:pais', authenticateJWT, async (req, res) => {
 });
 
 
+app.get('/api/waitlistcatpais/:codigopais', authenticateJWT, async (req, res) => {
+  try {
+    const conn = await pool.getConnection();
+    const codigopais = req.params.codigopais.toUpperCase();
+    const rows = await conn.query(`
+    select c.idclass, c.classname, c.maxriders , c.maxriderperhostcountry, c.maxriderspercountry, CAST(COUNT(r2.idregistration) AS CHAR) AS qty
+    from registration r2
+    join riders r on r.idrider = r2.idrider
+    join countries c2 on c2.idcountry = r.idcountry
+    join classes c on r.idclass = c.idclass
+    where c2.countrycode = ?
+    and r2.waitlist = 'Y'
+    and upper(registrationstatus) = 'SUCCESS'
+    group by c.idclass, c.classname, c.maxriders , c.maxriderperhostcountry, c.maxriderspercountry
+    `, [codigopais]);
+    conn.release();
+    res.json(rows);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Error al obtener pilotos' });
+  }
+});
+
+app.get('/api/contarcorredorescatpais/:codigopais', authenticateJWT, async (req, res) => {
+  try {
+    const conn = await pool.getConnection();
+    const codigopais = req.params.codigopais.toUpperCase();
+    const rows = await conn.query(`
+    select c.idclass, c.classname, c.maxriders , c.maxriderperhostcountry, c.maxriderspercountry, CAST(COUNT(r2.idregistration) AS CHAR) AS qty
+    from registration r2
+    join riders r on r.idrider = r2.idrider
+    join countries c2 on c2.idcountry = r.idcountry
+    join classes c on r.idclass = c.idclass
+    where c2.countrycode = ?
+    and r2.waitlist = 'N'
+    and upper(registrationstatus) = 'SUCCESS'
+    group by c.idclass, c.classname, c.maxriders , c.maxriderperhostcountry, c.maxriderspercountry
+    `, [codigopais]);
+    conn.release();
+    res.json(rows);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Error al obtener pilotos' });
+  }
+});
+
+app.get('/api/maximus/:codigopais/:classname', authenticateJWT, async (req, res) => {
+  try {
+    const conn = await pool.getConnection();
+    const codigopais = req.params.codigopais.toUpperCase();
+    const classname = req.params.classname;
+    const rows = await conn.query(`
+      select c.classname, c.maxriders, c.maxriderspercountry,
+        (select count(*) from registration r2
+          join riders r on r.idrider = r2.idrider
+          join countries c2 on c2.idcountry = r.idcountry
+          where c2.countrycode = ? and r.idclass = c.idclass
+        ) as totalporpais,
+        (select count(*) from registration r2
+          join riders r on r.idrider = r2.idrider
+          where r.idclass = c.idclass
+        ) as totalglobal
+      FROM classes c WHERE c.idclass = ?
+    `, [codigopais, classname]);
+    conn.release();
+    res.json(rows);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Error al obtener pilotos' });
+  }
+});
+
 app.get('/api/getaclass/:gender/:age', authenticateJWT, async (req, res) => {
   let conn;
   try {
